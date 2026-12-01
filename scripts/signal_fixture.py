@@ -1,4 +1,4 @@
-"""Generate control tones with no speech or listener responses."""
+"""Generate control tones with no speech."""
 
 import argparse
 from dataclasses import asdict

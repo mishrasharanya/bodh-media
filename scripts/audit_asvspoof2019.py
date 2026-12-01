@@ -1,4 +1,4 @@
-"""Verify the frozen ASVspoof pilot and check recording overlap with Lavan."""
+"""Verify the frozen ASVspoof pilot and check recording overlap."""
 
 import argparse
 import csv
@@ -84,7 +84,7 @@ def remove_prior_split_overlap(selections: dict[str, list[dict]]) -> tuple[dict,
     return accepted, excluded
 
 
-def audit(root: Path, source_map: Path, lavan_manifest: Path, out: Path) -> dict:
+def audit(root: Path, source_map: Path, out: Path) -> dict:
     if out.exists() or out.is_symlink():
         raise ValueError(f"Output already exists: {out}")
     sources = read_recording_map(source_map)
@@ -129,10 +129,6 @@ def audit(root: Path, source_map: Path, lavan_manifest: Path, out: Path) -> dict
         eval_strata.append({"asset_id": row["asset_id"], "stratum": condition,
                             "attack_family": row["attack_family"]})
 
-    lavan = read_assets(lavan_manifest)
-    exposed = values(strict["train"] + strict["dev"], "vctk_speakers")
-    overlap = {asset.speaker_id for asset in lavan} & exposed
-    sensitivity = [asset for asset in lavan if asset.speaker_id not in exposed]
     report = {
         "official_sample": inventories, "official_overlap_counts": overlap_counts(selections),
         "strict_splits": {
@@ -150,12 +146,6 @@ def audit(root: Path, source_map: Path, lavan_manifest: Path, out: Path) -> dict
             pair[field] for pair in overlaps.values() for field in SPLIT_KEYS
         ),
         "strict_eval_strata": dict(Counter(row["stratum"] for row in eval_strata)),
-        "lavan": {
-            "overlapping_speakers_with_asvspoof_train_or_dev": len(overlap),
-            "total_speakers": len({asset.speaker_id for asset in lavan}),
-            "retained_clips_after_speaker_exclusion": len(sensitivity),
-            "retained_speakers_after_speaker_exclusion": len({asset.speaker_id for asset in sensitivity}),
-        },
         "source_map_sha256": hash_file(source_map),
     }
     out.mkdir(parents=True)
@@ -169,8 +159,6 @@ def audit(root: Path, source_map: Path, lavan_manifest: Path, out: Path) -> dict
         if excluded[split]:
             write_csv(out / f"{split}_exclusions.csv", tuple(excluded[split][0]), excluded[split])
     write_csv(out / "eval_strata.csv", ("asset_id", "stratum", "attack_family"), eval_strata)
-    if sensitivity:
-        write_csv(out / "lavan_speaker_sensitivity.csv", COLUMNS, map(asdict, sensitivity))
     (out / "audit.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
@@ -179,9 +167,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("source_map", type=Path)
-    parser.add_argument("lavan_manifest", type=Path)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    report = audit(args.root, args.source_map, args.lavan_manifest, args.out)
+    report = audit(args.root, args.source_map, args.out)
     if not report["strict_split_overlap_passed"]:
         parser.exit(1, "Cross-split overlap needs review. See audit.json.\n")

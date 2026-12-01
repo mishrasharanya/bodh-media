@@ -1,4 +1,4 @@
-"""Exercise the public workflows with generated audio and synthetic ratings."""
+"""Exercise the public workflows with generated audio and claim fixtures."""
 
 import json
 import subprocess
@@ -14,7 +14,6 @@ from bodh import baseline
 from bodh.audio import features, load_audio, trim_quiet_edges
 from bodh.claim_evidence import EvidenceIndex
 from bodh.manifest import COLUMNS, write_csv
-from bodh.perception import TRIAL_COLUMNS
 
 
 class PipelineTests(unittest.TestCase):
@@ -47,16 +46,6 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(clip.source_rate, rate)
         self.assertLess(trimmed.duration, 1.1)
         self.assertAlmostEqual(features(trimmed)[0]["active_spectral_centroid_median_hz"], 440, delta=2)
-
-    def test_cli_joins_ratings_to_asset(self):
-        trials = self.root / "trials.csv"
-        write_csv(trials, TRIAL_COLUMNS, [
-            dict(zip(TRIAL_COLUMNS, ("fixture", "tone", "example", "listener_1", "realness", 20))),
-            dict(zip(TRIAL_COLUMNS, ("fixture", "tone", "example", "listener_2", "realness", 40))),
-        ])
-        report = json.loads(self.cli("perception", self.manifest, trials).stdout)
-        self.assertEqual(report["groups"][0]["mean_of_stimulus_means"], 30)
-        self.assertEqual(report["groups"][0]["n_trials"], 2)
 
     def test_equal_scores_keep_both_classes_tied(self):
         labels = np.array([0, 0, 1, 1])

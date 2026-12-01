@@ -1,13 +1,11 @@
 """Offline commands for the first Bodh research workflows."""
 
 import argparse
-import json
 from dataclasses import asdict
 from pathlib import Path
 
 from bodh.authenticity import PROTOCOLS, asvspoof_assets
 from bodh.manifest import COLUMNS, write_csv
-from bodh.perception import describe_trials
 
 
 def positive(value: str) -> int:
@@ -33,10 +31,6 @@ def main(argv: list[str] | None = None) -> int:
     eda.add_argument("out", type=Path)
     eda.add_argument("--no-plots", action="store_true")
 
-    perception = commands.add_parser("perception", help="Summarize observed listener trials")
-    perception.add_argument("manifest", type=Path)
-    perception.add_argument("trials", type=Path)
-
     try:
         args = parser.parse_args(argv)
         if args.command == "asvspoof-manifest":
@@ -46,9 +40,6 @@ def main(argv: list[str] | None = None) -> int:
             args.manifest.parent.mkdir(parents=True, exist_ok=True)
             write_csv(args.manifest, COLUMNS, map(asdict, assets))
             print(f"Wrote {len(assets)} assets to {args.manifest}")
-            return 0
-        if args.command == "perception":
-            print(json.dumps(describe_trials(args.manifest, args.trials), indent=2))
             return 0
         from bodh.eda import run_eda
 
